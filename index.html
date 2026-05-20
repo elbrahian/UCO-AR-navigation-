@@ -1,0 +1,229 @@
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <!-- Forzar apertura en Safari web, no en App Clip ni Smart App Banner -->
+    <meta name="apple-itunes-app" content="app-clip-bundle-id=, app-argument=">
+    <meta name="apple-mobile-web-app-capable" content="no">
+    <!-- Leaflet 2D map (pre-carga; el módulo también lo carga dinámicamente si falla) -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="styles.d52b51.css">
+    <link rel="stylesheet" href="outdoormap.d770a4.css">
+    <script src="index.ca00ae.js" type="module" async=""></script>
+</head>
+
+<body>
+    <!-- Pantalla de permisos — iOS App Clip requiere gesto del usuario para GPS/Cámara -->
+    <div id="permissionsScreen" class="permissions-screen" style="display:none;">
+        <div class="permissions-card">
+            <img src="logo-ucoMap.png" alt="UCO" class="perm-logo">
+            <p class="perm-subtitle">Para guiarte por el campus necesitamos acceso a:</p>
+            <ul class="perm-list">
+                <li class="perm-item">
+                    <i class="fas fa-camera perm-icon"></i>
+                    <div class="perm-item-text">
+                        <strong>Cámara</strong>
+                        <span>Explora espacios interiores con realidad aumentada</span>
+                    </div>
+                </li>
+
+                <li class="perm-item" id="permGPSRow">
+                    <i class="fas fa-location-dot perm-icon" id="permGPSIcon"></i>
+                    <div class="perm-item-text">
+                        <strong>Ubicación</strong>
+                        <span>Navega por el campus y encuentra rutas fácilmente</span>
+                    </div>
+                </li>
+            </ul>
+            <p class="perm-note" id="permNote" style="display:none;"></p>
+            <button id="btnGrantPermissions" class="btn-perm-grant">
+					<i class="fas fa-check-circle"></i>
+					Permitir acceso
+				</button>
+            <button id="btnSkipPermissions" class="btn-perm-skip">Continuar sin ubicación</button>
+        </div>
+    </div>
+
+    <!-- Splash Screen con Tabs -->
+    <div class="splash">
+        <!-- Logo superior centrado -->
+        <div class="splash-logo" id="splashLogo">
+            <img src="logo-uco.png" alt="Logo">
+        </div>
+
+
+        <!-- Sistema de Tabs -->
+        <div class="tabs-container">
+            <div class="tabs-header">
+                <button class="tab-button active" data-tab="navigation">
+						<i class="tab-icon fa-solid fa-route"></i>
+						<span class="tab-label">Navegación</span>
+					</button>
+                <button class="tab-button" data-tab="rooms">
+						<i class="tab-icon fa-solid fa-door-open"></i>
+						<span class="tab-label">Salones</span>
+					</button>
+                <button class="tab-button" data-tab="kb" disabled="">
+						<i class="tab-icon fa-solid fa-book"></i>
+						<span class="tab-label">Preguntas</span>
+					</button>
+            </div>
+
+            <!-- Tab Content: Navegación -->
+            <div class="tab-content active" id="tab-navigation">
+                <!-- Hero: Saludo + Reloj -->
+                <div class="nav-hero">
+                    <div class="nav-hero-left">
+                        <span class="nav-hero-label" id="heroGreeting">¡Buen día!</span>
+                        <h2 class="nav-hero-title">¿A dónde vas hoy?</h2>
+                    </div>
+                    <div class="datetime-widget">
+                        <div class="time-display" id="timeDisplay">00:00</div>
+                        <div class="date-display" id="dateDisplay">Cargando...</div>
+                    </div>
+                </div>
+
+                <!-- Barra de búsqueda rápida -->
+                <div class="search-bar nav-search-bar" id="navSearchBar">
+                    <i class="fas fa-search search-icon"></i>
+                    <input type="text" id="navSearchInput" class="search-input" placeholder="¿A dónde quieres ir?">
+                    <button id="navClearSearch" class="clear-search" style="display: none;">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                <!-- Resultados de búsqueda rápida -->
+                <div class="nav-search-results" id="navSearchResults" style="display: none;"></div>
+
+                <!-- Acceso Rápido -->
+                <div class="navigation-view">
+                    <div class="section-header">
+                        <h3 class="section-title">Acceso rápido</h3>
+                    </div>
+                    <div class="quick-rooms-grid" id="navigationRoomsGrid">
+                        <!-- Botones de salones se generarán aquí -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Content: Salones -->
+            <div class="tab-content" id="tab-rooms">
+                <div class="rooms-list-view">
+                    <h2 class="tab-title">Salones</h2>
+
+                    <!-- Barra de búsqueda -->
+                    <div class="search-bar">
+                        <i class="fas fa-search search-icon"></i>
+                        <input type="text" id="roomsSearchInput" class="search-input" placeholder="Buscar salón...">
+                        <button id="clearSearch" class="clear-search" style="display: none;">
+								<i class="fas fa-times"></i>
+							</button>
+                    </div>
+
+                    <!-- Lista jerárquica de salones -->
+                    <div class="rooms-list" id="roomsList">
+                        <!-- Lista con categorías y subcategorías se generará aquí -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Content: KB (Knowledge Base) -->
+            <div class="tab-content" id="tab-kb">
+                <div class="kb-view">
+                    <h2 class="tab-title">Base de Conocimientos</h2>
+                    <div class="kb-content">
+                        <div class="kb-section">
+                            <h3 class="kb-section-title">¿Cómo usar la navegación AR?</h3>
+                            <ol class="kb-list">
+                                <li>Selecciona un salón desde la pestaña "Navegación"</li>
+                                <li>Presiona "Iniciar navegación"</li>
+                                <li>Permite el acceso a la cámara</li>
+                                <li>Apunta tu cámara al suelo para comenzar</li>
+                                <li>Sigue las indicaciones en pantalla</li>
+                            </ol>
+                        </div>
+                        <div class="kb-section">
+                            <h3 class="kb-section-title">Consejos</h3>
+                            <ul class="kb-list">
+                                <li>Mantén tu dispositivo en posición vertical para mejor experiencia</li>
+                                <li>En modo horizontal verás el mapa en la parte inferior</li>
+                                <li>Asegúrate de tener buena iluminación</li>
+                                <li>Mueve tu dispositivo lentamente</li>
+                            </ul>
+                        </div>
+                        <div class="kb-section">
+                            <h3 class="kb-section-title">Problemas comunes</h3>
+                            <div class="kb-faq">
+                                <p><strong>¿No funciona la cámara?</strong></p>
+                                <p>Verifica que hayas dado permisos de cámara en la configuración de tu navegador.</p>
+
+                                <p><strong>¿No veo la ruta?</strong></p>
+                                <p>Asegúrate de apuntar la cámara hacia el suelo y mueve lentamente el dispositivo.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Popup de confirmación personalizado -->
+    <div class="confirmation-popup" id="confirmationPopup">
+        <div class="confirmation-content">
+            <div class="confirmation-icon">
+                <i class="fas fa-location-arrow"></i>
+            </div>
+            <h3 class="confirmation-title">Iniciar Navegación</h3>
+            <p class="confirmation-message">
+                Seguro que quieres navegar a: <strong id="confirmRoomName">---</strong>
+            </p>
+            <div class="confirmation-buttons">
+                <button class="btn-cancel" id="btnCancelNavigation">
+						<i class="fas fa-times"></i>
+						Cancelar
+					</button>
+                <button class="btn-confirm" id="btnConfirmNavigation">
+						<i class="fas fa-check"></i>
+						Confirmar
+					</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Botón de lanzar (oculto) -->
+    <button id="launchButton" style="display: none;">Iniciar</button>
+
+    <!-- AR UI (aparece después del launch) -->
+    <div class="ar-ui" id="arUI">
+        <!-- Header minimalista con logo -->
+        <div class="ar-header">
+            <div class="ar-logo" id="arLogo">
+                <img src="logo-uco.png" alt="Logo">
+            </div>
+        </div>
+
+        <!-- Panel de información del salón actual -->
+        <div class="room-info" id="roomInfo">
+            <p class="room-info-label">Navegando a</p>
+            <h2 class="room-info-name" id="roomInfoName">---</h2>
+            <button class="close-navigation" id="closeNavigation">Cerrar navegación</button>
+        </div>
+
+        <!-- Panel de mapa (solo visible en landscape) -->
+        <div class="map-panel" id="mapPanel" style="display: none;">
+            <div class="map-panel-content">
+                <p>Vista de mapa - En desarrollo</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Contenedor del mapa outdoor (GPS) -->
+    <div id="outdoorMapContainer">
+        <!-- ...resto del contenido... -->
+    </div>
+
+</body>
+
+</html>
